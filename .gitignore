@@ -4,3 +4,7 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .streamlit/
+
+# Fichiers volumineux (recréables localement)
+data/FashionMNIST/
+models/*.pth
