@@ -10,20 +10,21 @@ ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 sys.path.insert(0, str(SRC))
 
+import torch  # noqa: F401 — doit être chargé avant matplotlib sous Windows
+
 import streamlit as st
 
 from dashboard.pages import render_page
+from dashboard.theme import inject_theme, render_footer, render_sidebar
 
 st.set_page_config(
     page_title="Dashboard Deep Learning EMSI",
     page_icon="🧠",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-st.sidebar.title("🧠 Deep Learning")
-menu = st.sidebar.radio(
-    "Navigation",
-    ["Home", "Prediction", "Comparaison", "Confusion Matrix", "Modèles", "About"],
-)
-
+inject_theme()
+menu = render_sidebar()
 render_page(menu)
+render_footer()

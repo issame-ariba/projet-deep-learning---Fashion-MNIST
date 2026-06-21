@@ -1,6 +1,6 @@
 """Inférence sur images Fashion-MNIST."""
 
-from io import BytesIO
+import os
 
 import torch
 import torch.nn.functional as F
@@ -48,7 +48,7 @@ class FashionPredictor:
             image = image_source
         elif hasattr(image_source, "read"):
             image = Image.open(image_source)
-        elif isinstance(image_source, (str, bytes)):
+        elif isinstance(image_source, (str, bytes, os.PathLike)):
             image = Image.open(image_source)
         else:
             raise TypeError("Image non supportée pour la prédiction.")

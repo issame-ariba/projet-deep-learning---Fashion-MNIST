@@ -3,6 +3,7 @@
 from datetime import datetime
 from pathlib import Path
 
+import torch  # noqa: F401 — doit être chargé avant matplotlib sous Windows
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
@@ -24,6 +25,7 @@ from dashboard.services import (
     load_model_summary,
     load_results,
 )
+from dashboard.theme import page_header, section_title
 from inference.predictor import FashionPredictor
 
 
@@ -90,19 +92,16 @@ def _dynamic_comparison_analysis(best_row, worst_row, ready_df):
 
 
 def render_home():
-    st.title("Classification Fashion-MNIST")
-    st.subheader("Comparaison de MLP, CNN, RNN, LSTM et GRU")
+    page_header(
+        "Classification Fashion-MNIST",
+        "Comparaison de MLP, CNN, RNN, LSTM et GRU sur 10 000 images de test réelles.",
+        badge="Accueil",
+    )
 
     results_df = load_results()
     ready_count = _ready_models_count(results_df)
     models_on_disk = sum(
         1 for key in MODEL_CHOICES if (MODELS_DIR / MODEL_REGISTRY[key]["file"]).exists()
-    )
-
-    st.write(
-        "Ce projet applique plusieurs modèles de Deep Learning sur Fashion-MNIST. "
-        "Toutes les métriques affichées sont calculées à partir des modèles entraînés "
-        "et du vrai jeu de test (10 000 images)."
     )
 
     col1, col2, col3, col4 = st.columns(4)
@@ -123,33 +122,40 @@ def render_home():
     if SAMPLES_DIR.exists():
         sample_files = sorted(SAMPLES_DIR.glob("*.png"))
         if sample_files:
-            st.markdown("### Exemples du dataset")
+            section_title("Exemples du dataset")
             cols = st.columns(min(5, len(sample_files)))
             for index, sample_path in enumerate(sample_files[:5]):
                 with cols[index]:
-                    st.image(str(sample_path), caption=sample_path.stem, width="stretch")
+                    st.image(str(sample_path), caption=sample_path.stem)
 
 
 def render_prediction():
-    st.title("Prédiction")
-    st.caption("Inférence réelle : le modèle .pth sélectionné classifie l'image importée.")
-
-    model_choice = st.selectbox("Choisir le modèle", MODEL_CHOICES, key="pred_model")
-    predictor = get_predictor()
-
-    uploaded_file = st.file_uploader(
-        "Importer une image Fashion-MNIST",
-        type=["png", "jpg", "jpeg"],
+    page_header(
+        "Prédiction",
+        "Inférence réelle : le modèle .pth sélectionné classifie l'image importée.",
+        badge="Inférence",
     )
 
-    sample_choice = None
-    if SAMPLES_DIR.exists():
-        sample_files = sorted(SAMPLES_DIR.glob("*.png"))
-        if sample_files:
-            sample_choice = st.selectbox(
-                "Ou choisir un exemple du dataset",
-                ["—"] + [path.name for path in sample_files],
-            )
+    left, right = st.columns([1, 1.2], gap="large")
+
+    with left:
+        section_title("Configuration")
+        model_choice = st.selectbox("Choisir le modèle", MODEL_CHOICES, key="pred_model")
+        predictor = get_predictor()
+
+        uploaded_file = st.file_uploader(
+            "Importer une image Fashion-MNIST",
+            type=["png", "jpg", "jpeg"],
+        )
+
+        sample_choice = None
+        if SAMPLES_DIR.exists():
+            sample_files = sorted(SAMPLES_DIR.glob("*.png"))
+            if sample_files:
+                sample_choice = st.selectbox(
+                    "Ou choisir un exemple du dataset",
+                    ["—"] + [path.name for path in sample_files],
+                )
 
     image_source = uploaded_file
     true_label = None
@@ -157,10 +163,14 @@ def render_prediction():
         image_source = SAMPLES_DIR / sample_choice
         true_label = _true_label_from_sample(sample_choice)
 
-    if image_source is not None:
-        st.image(image_source, caption="Image sélectionnée", width=250)
-        if true_label:
-            st.info(f"Classe réelle (dataset) : **{true_label}**")
+    with right:
+        section_title("Aperçu")
+        if image_source is not None:
+            st.image(image_source, caption="Image sélectionnée", width=250)
+            if true_label:
+                st.info(f"Classe réelle (dataset) : **{true_label}**")
+        else:
+            st.info("Importez une image ou sélectionnez un exemple pour commencer.")
 
     if st.button("Prédire", type="primary"):
         if image_source is None:
@@ -202,16 +212,24 @@ def render_prediction():
             "Probabilité": list(result["probabilities"].values()),
         }).sort_values("Probabilité", ascending=False)
 
-        st.bar_chart(probs_df.set_index("Classe"))
-        st.dataframe(
-            probs_df.assign(Probabilité=probs_df["Probabilité"].map(lambda x: f"{x * 100:.2f}%")),
-            width="stretch",
-            hide_index=True,
-        )
+        section_title("Probabilités par classe")
+        chart_col, table_col = st.columns([1.2, 1])
+        with chart_col:
+            st.bar_chart(probs_df.set_index("Classe"))
+        with table_col:
+            st.dataframe(
+                probs_df.assign(Probabilité=probs_df["Probabilité"].map(lambda x: f"{x * 100:.2f}%")),
+                use_container_width=True,
+                hide_index=True,
+            )
 
 
 def render_comparison():
-    st.title("Comparaison des modèles")
+    page_header(
+        "Comparaison des modèles",
+        "Évaluation sur les 10 000 images du jeu de test Fashion-MNIST.",
+        badge="Benchmark",
+    )
 
     col_refresh, col_info = st.columns([1, 3])
     with col_refresh:
@@ -234,7 +252,7 @@ def render_comparison():
     ready_df = results_df[results_df["Status"] == "ready"].copy()
     if ready_df.empty:
         st.warning("Modèles manquants dans le dossier models/.")
-        st.dataframe(results_df, width="stretch")
+        st.dataframe(results_df, use_container_width=True)
         return
 
     ready_df = ready_df.sort_values("Test Accuracy", ascending=False).reset_index(drop=True)
@@ -261,19 +279,23 @@ def render_comparison():
         lambda x: f"{int(x):,}".replace(",", " ") if pd.notna(x) else "—"
     )
 
-    st.markdown("### Tableau comparatif (données réelles)")
-    st.dataframe(display_df, width="stretch", hide_index=True)
+    section_title("Tableau comparatif (données réelles)")
+    st.dataframe(display_df, use_container_width=True, hide_index=True)
 
     chart_df = ready_df.set_index("Model Key")[["Validation Accuracy", "Test Accuracy"]]
-    st.markdown("### Validation vs test")
+    section_title("Validation vs test")
     st.bar_chart(chart_df)
 
-    st.markdown("### Analyse")
+    section_title("Analyse")
     st.markdown(_dynamic_comparison_analysis(best_row, worst_row, ready_df))
 
 
 def render_confusion_matrix():
-    st.title("Matrice de confusion")
+    page_header(
+        "Matrice de confusion",
+        "Analyse des erreurs de classification sur le jeu de test complet.",
+        badge="Évaluation",
+    )
 
     results_df = load_results()
     ready_models = results_df[results_df["Status"] == "ready"]["Model Key"].tolist() if not results_df.empty else []
@@ -327,11 +349,11 @@ def render_confusion_matrix():
     for col in ("Précision", "Rappel", "F1-score"):
         report_display[col] = report_display[col].map(lambda x: f"{x * 100:.1f}%")
 
-    st.markdown("### Rapport de classification (test réel)")
-    st.dataframe(report_display, width="stretch", hide_index=True)
+    section_title("Rapport de classification (test réel)")
+    st.dataframe(report_display, use_container_width=True, hide_index=True)
 
     weak_classes = report_df.nsmallest(3, "F1-score")
-    st.markdown("### Classes les plus difficiles")
+    section_title("Classes les plus difficiles")
     for _, row in weak_classes.iterrows():
         st.write(
             f"- **{row['Classe']}** : F1={row['F1-score'] * 100:.1f}%, "
@@ -339,7 +361,7 @@ def render_confusion_matrix():
         )
 
     if model_choice == "CNN":
-        st.subheader("Cartes de caractéristiques CNN (modèle réel)")
+        section_title("Cartes de caractéristiques CNN (modèle réel)")
         sample_name = None
         if SAMPLES_DIR.exists():
             sample_files = sorted(SAMPLES_DIR.glob("*.png"))
@@ -355,7 +377,11 @@ def render_confusion_matrix():
 
 
 def render_models():
-    st.title("Modèles sauvegardés")
+    page_header(
+        "Modèles sauvegardés",
+        "Détails, architecture et test rapide pour chaque fichier .pth.",
+        badge="Registre",
+    )
 
     model_choice = st.selectbox("Choisir un modèle", MODEL_CHOICES, key="models_page")
     summary = load_model_summary(model_choice)
@@ -376,7 +402,7 @@ def render_models():
         f"{summary['parameters']:,}".replace(",", " ") if summary["parameters"] else "—",
     )
 
-    st.markdown("### Informations fichier")
+    section_title("Informations fichier")
     info_df = pd.DataFrame([
         {"Propriété": "Fichier", "Valeur": summary["file_name"]},
         {"Propriété": "Chemin", "Valeur": model_path},
@@ -386,21 +412,21 @@ def render_models():
             "Valeur": datetime.fromtimestamp(Path(model_path).stat().st_mtime).strftime("%d/%m/%Y %H:%M"),
         },
     ])
-    st.dataframe(info_df, width="stretch", hide_index=True)
+    st.dataframe(info_df, use_container_width=True, hide_index=True)
 
-    st.markdown("### Architecture")
+    section_title("Architecture")
     st.info(MODEL_ARCHITECTURES.get(model_choice, "—"))
     st.write(MODEL_DESCRIPTIONS.get(model_choice, ""))
 
     if summary["layers"]:
-        st.markdown("### Couches et paramètres (chargées depuis le .pth)")
+        section_title("Couches et paramètres (chargées depuis le .pth)")
         layers_df = pd.DataFrame(summary["layers"])
         layers_df["shape"] = layers_df["shape"].astype(str)
-        st.dataframe(layers_df, width="stretch", hide_index=True)
+        st.dataframe(layers_df, use_container_width=True, hide_index=True)
 
     predictor = get_predictor()
     if SAMPLES_DIR.exists():
-        st.markdown("### Test rapide (inférence réelle)")
+        section_title("Test rapide (inférence réelle)")
         sample_files = sorted(SAMPLES_DIR.glob("*.png"))
         if sample_files:
             sample_path = st.selectbox(
@@ -409,29 +435,34 @@ def render_models():
                 key="quick_sample",
             )
             if st.button(f"Tester {model_choice}", key="quick_test"):
-                result = predictor.predict(model_choice, SAMPLES_DIR / sample_path)
-                true_label = _true_label_from_sample(sample_path)
-                st.image(str(SAMPLES_DIR / sample_path), width=120)
-                status = "correcte" if true_label and result["class_name"] == true_label else "obtenue"
-                st.write(
-                    f"Image `{sample_path}` → prédiction **{result['class_name']}** "
-                    f"({_format_percent(result['confidence'])})"
-                )
-                if true_label:
-                    st.write(f"Classe réelle : **{true_label}** — prédiction {status}.")
+                sample_file = SAMPLES_DIR / sample_path
+                try:
+                    result = predictor.predict(model_choice, sample_file)
+                except Exception as exc:
+                    st.error(f"Erreur de prédiction : {exc}")
+                else:
+                    true_label = _true_label_from_sample(sample_path)
+                    st.image(str(sample_file), width=120)
+                    status = "correcte" if true_label and result["class_name"] == true_label else "obtenue"
+                    st.write(
+                        f"Image `{sample_path}` → prédiction **{result['class_name']}** "
+                        f"({_format_percent(result['confidence'])})"
+                    )
+                    if true_label:
+                        st.write(f"Classe réelle : **{true_label}** — prédiction {status}.")
 
 
 def render_about():
-    st.title("About")
-    st.write(
-        """
-        Projet de Deep Learning réalisé avec PyTorch et Streamlit.
-
-        Toutes les pages utilisent les modèles entraînés (`models/*.pth`) et le dataset
-        Fashion-MNIST réel. Aucune métrique n'est simulée.
-        """
+    page_header(
+        "À propos",
+        "Projet de Deep Learning réalisé avec PyTorch et Streamlit.",
+        badge="EMSI",
     )
-    st.markdown("### Structure du projet")
+    st.write(
+        "Toutes les pages utilisent les modèles entraînés (`models/*.pth`) et le dataset "
+        "Fashion-MNIST réel. Aucune métrique n'est simulée."
+    )
+    section_title("Structure du projet")
     st.code(
         """
 ├── app.py                 # Point d'entrée Streamlit
@@ -453,8 +484,8 @@ def render_about():
         """,
         language="text",
     )
-    st.markdown("### Réalisé par")
-    st.write("Tahrane Jihane")
+    section_title("Réalisé par")
+    st.markdown("**Issam Ariba**")
 
 
 PAGES = {

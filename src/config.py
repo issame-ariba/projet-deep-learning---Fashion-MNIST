@@ -14,6 +14,8 @@ SEED = 42
 IMAGE_SIZE = 28
 NUM_CLASSES = 10
 
+AUTHOR_NAME = "Issam Ariba"
+
 FASHION_CLASSES = [
     "T-shirt/top",
     "Trouser",

@@ -2,7 +2,7 @@
 
 **Titre :** Conception, implémentation, comparaison et analyse critique de modèles de deep learning pour données tabulaires, images et séquences
 
-**Étudiante :** Tahrane Jihane  
+**Étudiant :** Issam Ariba  
 **Année universitaire :** 2025–2026
 
 ---
