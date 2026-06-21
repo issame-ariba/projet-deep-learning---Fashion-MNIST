@@ -1,0 +1,6 @@
+Model,Validation Accuracy
+mlp_fashion,0.8657
+cnn_fashion,0.9003
+rnn_fashion,0.7924
+lstm_fashion,0.8638
+gru_fashion,0.8731

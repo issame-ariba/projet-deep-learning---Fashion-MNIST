@@ -1,0 +1,8 @@
+          Model  Validation Accuracy
+0   mlp_fashion               0.8657
+1   cnn_fashion               0.9003
+2   rnn_fashion               0.7924
+3  lstm_fashion               0.8638
+4   gru_fashion               0.8731
+
+Meilleur modèle : cnn_fashion
